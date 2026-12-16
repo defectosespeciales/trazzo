@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Trazzo — © 2026 DFX (defectosespeciales.com)
+ */
 // Receta de Trazzo: traducción directa de los dos comandos `convert` de process.php
 // a la API de magick-wasm. No depende del navegador, así que sirve también en Node
 // para comparar resultados.
@@ -52,5 +55,19 @@ export function trazzo(Magick, input, options = {}) {
       }
       return img.write(MagickFormat.Png32, (data) => new Uint8Array(data));
     });
+  });
+}
+
+/**
+ * Solo decodifica: para formatos que el navegador no sabe abrir (p. ej. HEIC),
+ * devuelve un PNG ya girado y reducido que luego procesa el motor WebGL.
+ */
+export function decodeToPng(Magick, input, options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const { ImageMagick, MagickFormat, MagickGeometry } = Magick;
+  return ImageMagick.read(input, (img) => {
+    img.autoOrient();
+    img.resize(new MagickGeometry(o.size, o.size));
+    return img.write(MagickFormat.Png32, (data) => new Uint8Array(data));
   });
 }

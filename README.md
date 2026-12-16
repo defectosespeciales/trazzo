@@ -1,16 +1,32 @@
-# Trazzo (versión sin PHP)
+# Trazzo V.2
 
-Convierte una foto en un boceto de tinta, igual que `trazzo_bak`, pero todo el
-procesado ocurre en el navegador con ImageMagick compilado a WebAssembly
-(`@imagemagick/magick-wasm` 0.0.47, ImageMagick 7.1.2). No hay servidor, ni
-PHP, ni carpeta `output/`: la foto nunca sale del dispositivo.
+Convierte una foto en un boceto de tinta. Todo ocurre en el navegador: no hay
+servidor, ni PHP, ni carpeta `output/`, y la foto nunca sale del dispositivo.
+
+Desde la V.2 el efecto se calcula en la GPU (WebGL2) y se ajusta en tiempo
+real con tres deslizadores:
+
+- **Intensidad**: cuántas veces se multiplica el boceto consigo mismo (5 en la versión PHP). Más alto, más oscuro.
+- **Ángulo del trazo**: dirección de las rayas (120° por defecto).
+- **Largo del trazo**: longitud de las rayas (el sigma de `-sketch`, 6 por defecto).
+
+Además, **Otro grano** genera otra versión aleatoria del mismo boceto y, al
+mantener pulsada la imagen, se ve la foto original para comparar.
+
+El motor WebGL reproduce paso a paso la receta de ImageMagick
+(`trazzo-recipe.js`), con el mismo núcleo de desenfoque de movimiento, bordes,
+normalizado y fusión "color dodge", así que el resultado es equivalente.
+ImageMagick en WebAssembly (`@imagemagick/magick-wasm` 0.0.47) solo se descarga
+si hace falta: en navegadores sin WebGL2 (entonces cada cambio tarda unos
+segundos) o para abrir formatos que el navegador no entiende, como HEIC.
 
 ## Archivos
 
 - `index.html`: página.
-- `image-sketch-uploader.js`: el Web Component de siempre (arrastrar, previsualizar, descargar). Ahora usa un Worker en vez de `process.php`.
-- `trazzo-worker.js`: Web Worker que carga ImageMagick y procesa la imagen sin congelar la página.
-- `trazzo-recipe.js`: la receta del efecto, traducida de los comandos `convert` de `process.php`.
+- `image-sketch-uploader.js`: el Web Component (arrastrar, deslizadores, comparar, descargar).
+- `trazzo-gl.js`: el motor WebGL2 en tiempo real.
+- `trazzo-worker.js`: Web Worker con ImageMagick, de reserva.
+- `trazzo-recipe.js`: la receta del efecto en ImageMagick, traducida de los comandos `convert` de `process.php`.
 - `vendor/magick-wasm/`: la librería (JS + `magick.wasm`, ~15 MB, ~5 MB comprimido) con su licencia.
 
 ## Probar en local
@@ -40,3 +56,10 @@ ya declara el tipo `application/wasm` para Apache.
   la versión PHP da dos veces la misma imagen.
 - Corrige la rotación de las fotos de móvil (orientación EXIF).
 - Corrige el resaltado de la zona de arrastre, que en la versión anterior no funcionaba.
+
+## Licencia
+
+- **Código** (`index.html`, `*.js`): © 2026 DFX · defectosespeciales.com. Se distribuye bajo **GNU GPL v3 o posterior** (`GPL-3.0-or-later`), con el texto completo en [`LICENSE`](LICENSE). Puedes usarlo, estudiarlo, modificarlo y redistribuirlo, pero cualquier versión derivada que publiques tiene que llevar también la GPL y su código fuente.
+- **Logos y gráficos** (`trazzo.png`, `favicon.ico`): © 2026 DFX · defectosespeciales.com. Se distribuyen bajo **Creative Commons Atribución-NoComercial 4.0 Internacional** (`CC BY-NC 4.0`), con el texto completo en [`LICENSE-CC-BY-NC-4.0.txt`](LICENSE-CC-BY-NC-4.0.txt). Puedes compartirlos y adaptarlos citando la autoría, pero no con fines comerciales.
+- **Librerías de terceros** (`vendor/`): conservan sus propias licencias. magick-wasm e ImageMagick van bajo Apache-2.0, con sus textos en `vendor/magick-wasm/`.
+- Las imágenes que crea cada persona con la herramienta son suyas. Estas licencias no se aplican a ellas.
