@@ -50,34 +50,6 @@ segundos) o para abrir formatos que el navegador no entiende, como HEIC.
 - `trazzo-recipe.js`: la receta del efecto en ImageMagick, traducida de los comandos `convert` de `process.php`.
 - `vendor/magick-wasm/`: la librería (JS + `magick.wasm`, ~15 MB, ~5 MB comprimido) con su licencia.
 
-## Probar en local
-
-Los módulos y el Worker no funcionan abriendo el archivo con doble clic
-(`file://`): hace falta un servidor estático cualquiera. Por ejemplo, desde esta carpeta:
-
-    npx serve .
-    # o bien
-    python -m http.server 8000
-
-y abrir http://localhost:8000 (o el puerto que indique).
-
-## Publicar
-
-Basta con subir la carpeta tal cual a cualquier hosting estático (tu Apache
-actual, Netlify, GitHub Pages, Cloudflare Pages...). El `.htaccess` incluido
-ya declara el tipo `application/wasm` para Apache.
-
-## Diferencias con la versión PHP
-
-- ImageMagick 7 genera el efecto `-sketch` bastante más claro que el
-  ImageMagick 6 del servidor. Para igualar tono y contraste se usa sigma 6 en
-  vez de 20 (`DEFAULTS.sketchSigma` en `trazzo-recipe.js`). El resultado es
-  equivalente pero no idéntico: el grano de fondo es algo más punteado y
-  menos rayado. Además, `-sketch` usa ruido aleatorio, así que ni siquiera
-  la versión PHP da dos veces la misma imagen.
-- Corrige la rotación de las fotos de móvil (orientación EXIF).
-- Corrige el resaltado de la zona de arrastre, que en la versión anterior no funcionaba.
-
 ## Licencia
 
 - **Código** (`index.html`, `*.js`): © 2026 DFX · defectosespeciales.com. Se distribuye bajo **GNU GPL v3 o posterior** (`GPL-3.0-or-later`), con el texto completo en [`LICENSE`](LICENSE). Puedes usarlo, estudiarlo, modificarlo y redistribuirlo, pero cualquier versión derivada que publiques tiene que llevar también la GPL y su código fuente.
