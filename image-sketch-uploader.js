@@ -2,6 +2,37 @@
  * Trazzo — © 2026 DFX (defectosespeciales.com)
  */
 import { TrazzoGL, GL_DEFAULTS, webglSupported } from './trazzo-gl.js';
+import { TrazzoInk, INK_DEFAULTS } from './trazzo-ink.js';
+
+// Deslizadores de cada estilo: [clave, etiqueta, min, max, paso, formato]
+const pct = v => `${Math.round(v * 100)}%`;
+const STYLES = {
+  sketch: {
+    name: 'Boceto',
+    defaults: GL_DEFAULTS,
+    file: 'boceto',
+    sliders: [
+      ['layers', 'Intensidad', 1, 10, 0.1, v => v.toFixed(1)],
+      ['sketchAngle', 'Ángulo del trazo', 0, 180, 1, v => `${Math.round(v)}°`],
+      ['sketchSigma', 'Largo del trazo', 1, 20, 0.5, v => v.toFixed(1)],
+    ],
+  },
+  ink: {
+    name: 'Plumilla',
+    defaults: INK_DEFAULTS,
+    file: 'plumilla',
+    sliders: [
+      ['shade', 'Sombras', 0.3, 2, 0.05, v => `×${v.toFixed(2)}`],
+      ['spacing', 'Separación de líneas', 4, 20, 0.5, v => `${v.toFixed(1)} px`],
+      ['width', 'Grosor de línea', 0.5, 3.5, 0.1, v => `${v.toFixed(1)} px`],
+      ['length', 'Largo de la raya', 5, 48, 1, v => `${Math.round(v)} px`, p => p.technique === 'hatch'],
+      ['follow', 'Seguir la forma', 0, 1, 0.01, pct],
+      ['angle', 'Ángulo base', 0, 180, 1, v => `${Math.round(v)}°`],
+      ['contour', 'Contorno', 0, 2.5, 0.1, v => (v === 0 ? 'sin contorno' : v.toFixed(1))],
+      ['detail', 'Detalle del contorno', 0, 1, 0.01, pct, p => p.contour > 0],
+    ],
+  },
+};
 
 class ImageSketchUploader extends HTMLElement {
   constructor() {
@@ -11,136 +42,70 @@ class ImageSketchUploader extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host {
+          --accent: #6c5ce7;
+          --accent-soft: #f0ebff;
           display: block;
           font-family: 'Segoe UI', sans-serif;
-          max-width: 700px;
-          margin: 2em auto;
-          padding: 2em;
+          max-width: 1200px;
+          margin: 1.5em auto;
+          padding: 1.5em 2em 2em;
           background: #fff;
           border-radius: 12px;
           box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+          box-sizing: border-box;
         }
 
-        h2 {
-          text-align: center;
-          color: #6c5ce7;
+        .title {
+          display: block;
+          max-width: 320px;
+          width: 60%;
+          margin: 0 auto 1.2em;
         }
 
         .drop-area {
+          max-width: 640px;
+          margin: 0 auto;
           border: 2px dashed #ccc;
           border-radius: 12px;
-          padding: 40px;
+          padding: 48px 24px;
           text-align: center;
           cursor: pointer;
           transition: all 0.3s ease;
           color: #888;
         }
 
-        .drop-area.highlight {
-          border-color: #6c5ce7;
-          background-color: #f0ebff;
+        .drop-area.highlight,
+        .workspace.highlight .stage {
+          border-color: var(--accent);
+          background-color: var(--accent-soft);
         }
 
-        .preview-container {
-          margin-top: 1em;
-          text-align: center;
-          display: block ruby;
+        :host(.has-image) .drop-area { display: none; }
+
+        :host(.has-image) .title {
+          max-width: 200px;
+          margin-bottom: 0.8em;
         }
 
-        .preview-container img {
-          max-width: 100%;
-          max-height: 300px;
+        input[type="file"] { display: none; }
+
+        /* --- Zona de trabajo: imagen a la izquierda, controles a la derecha --- */
+        .workspace {
           display: none;
-          border-radius: 12px;
-          box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+          grid-template-columns: minmax(0, 1fr) 320px;
+          gap: 1.5em;
+          align-items: start;
         }
 
-        button {
-          display: block;
-          margin: 2em auto 0;
-          padding: 12px 24px;
-          font-size: 1em;
-          border: none;
-          border-radius: 10px;
-          background-color: #6c5ce7;
-          color: white;
-          cursor: pointer;
-          transition: 0.3s ease;
-        }
+        :host(.has-image) .workspace { display: grid; }
 
-        button:hover {
-          background-color: #5a4bcf;
-        }
-
-        .result {
-          margin-top: 2em;
+        .stage {
+          border: 2px dashed transparent;
+          border-radius: 14px;
+          background: #f7f7f9;
+          padding: 1em;
           text-align: center;
-          display: none;
-        }
-
-        .result img {
-          max-width: 100%;
-          border-radius: 12px;
-        }
-
-        .download-link {
-          display: inline-block;
-          margin-top: 1em;
-          padding: 10px 20px;
-          background-color: #2d3436;
-          color: #fff;
-          text-decoration: none;
-          border-radius: 10px;
-        }
-
-        input[type="file"] {
-          display: none;
-        }
-
-        /* Progress bar (indeterminate) */
-        #progressContainer {
-          display: none;
-          margin-top: 1.5em;
-        }
-
-        .progress-bar {
-          width: 100%;
-          height: 6px;
-          background: #e0e0e0;
-          border-radius: 4px;
-          overflow: hidden;
-          position: relative;
-        }
-
-        .progress-bar-inner {
-          width: 30%;
-          height: 100%;
-          background: #6c5ce7;
-          border-radius: 4px;
-          animation: loading 1s linear infinite;
-          position: absolute;
-          left: -30%;
-        }
-
-        .title {
-          width: 50%;
-          text-align: center;
-          margin: auto;
-          display: block ruby;
-        }
-
-        .status {
-          text-align: center;
-          color: #888;
-          font-size: 0.9em;
-          margin: 0.8em 0 0;
-        }
-
-        .privacy {
-          text-align: center;
-          color: #aaa;
-          font-size: 0.8em;
-          margin-top: 2em;
+          transition: all 0.3s ease;
         }
 
         .canvas-wrap {
@@ -157,7 +122,10 @@ class ImageSketchUploader extends HTMLElement {
         .canvas-wrap canvas,
         .canvas-wrap img {
           max-width: 100%;
-          border-radius: 12px;
+          max-height: calc(100vh - 190px);
+          border-radius: 8px;
+          box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+          background: #fff;
         }
 
         .canvas-wrap .original {
@@ -167,30 +135,65 @@ class ImageSketchUploader extends HTMLElement {
           height: 100%;
           object-fit: contain;
           display: none;
+          box-shadow: none;
         }
 
-        .canvas-wrap.show-original .original {
-          display: block;
-        }
+        .canvas-wrap.show-original .original { display: block; }
+
+        .stage.busy .canvas-wrap { opacity: 0.6; }
 
         .hint {
           color: #aaa;
           font-size: 0.8em;
-          margin: 0.6em 0 0;
+          margin: 0.8em 0 0;
+          line-height: 1.4;
         }
 
-        .controls {
-          margin: 1.5em auto 0;
-          max-width: 420px;
-          text-align: left;
+        .panel {
+          position: sticky;
+          top: 1em;
+          display: flex;
+          flex-direction: column;
+          gap: 1.1em;
         }
+
+        .seg {
+          display: flex;
+          background: var(--accent-soft);
+          border-radius: 10px;
+          padding: 4px;
+          gap: 4px;
+        }
+
+        .seg button {
+          flex: 1;
+          border: none;
+          background: transparent;
+          color: var(--accent);
+          padding: 8px 10px;
+          font: inherit;
+          font-size: 0.95em;
+          border-radius: 7px;
+          cursor: pointer;
+        }
+
+        .seg button.on {
+          background: var(--accent);
+          color: #fff;
+        }
+
+        .seg[hidden] { display: none; }
+
+        .seg.small button { font-size: 0.85em; padding: 6px 8px; }
 
         .controls label {
           display: block;
-          margin-bottom: 1em;
+          margin-bottom: 0.8em;
           color: #444;
-          font-size: 0.95em;
+          font-size: 0.92em;
         }
+
+        .controls label[hidden] { display: none; }
 
         .controls label span {
           display: flex;
@@ -198,36 +201,84 @@ class ImageSketchUploader extends HTMLElement {
         }
 
         .controls output {
-          color: #6c5ce7;
+          color: var(--accent);
           font-variant-numeric: tabular-nums;
         }
 
         .controls input[type="range"] {
           width: 100%;
-          accent-color: #6c5ce7;
+          accent-color: var(--accent);
         }
 
         .buttons {
           display: flex;
           gap: 0.6em;
-          justify-content: center;
         }
 
         button.secondary {
-          margin: 0;
-          padding: 8px 16px;
+          flex: 1;
+          padding: 8px 12px;
+          font: inherit;
           font-size: 0.9em;
-          background-color: #f0ebff;
-          color: #6c5ce7;
+          border: none;
+          border-radius: 10px;
+          background-color: var(--accent-soft);
+          color: var(--accent);
+          cursor: pointer;
         }
 
-        button.secondary:hover {
-          background-color: #e2d9ff;
+        button.secondary:hover { background-color: #e2d9ff; }
+
+        .download-link {
+          display: block;
+          text-align: center;
+          padding: 12px 20px;
+          background-color: #2d3436;
+          color: #fff;
+          text-decoration: none;
+          border-radius: 10px;
         }
 
-        .result.busy canvas,
-        .result.busy #fallbackImg {
-          opacity: 0.6;
+        .download-link:hover { background-color: #000; }
+
+        /* Barra de progreso (indeterminada) */
+        #progressContainer {
+          display: none;
+          max-width: 640px;
+          margin: 1.5em auto 0;
+        }
+
+        .progress-bar {
+          width: 100%;
+          height: 6px;
+          background: #e0e0e0;
+          border-radius: 4px;
+          overflow: hidden;
+          position: relative;
+        }
+
+        .progress-bar-inner {
+          width: 30%;
+          height: 100%;
+          background: var(--accent);
+          border-radius: 4px;
+          animation: loading 1s linear infinite;
+          position: absolute;
+          left: -30%;
+        }
+
+        .status {
+          text-align: center;
+          color: #888;
+          font-size: 0.9em;
+          margin: 0.8em 0 0;
+        }
+
+        .privacy {
+          text-align: center;
+          color: #aaa;
+          font-size: 0.8em;
+          margin: 1.5em 0 0;
         }
 
         @keyframes loading {
@@ -235,15 +286,22 @@ class ImageSketchUploader extends HTMLElement {
           50%  { left: 50%; }
           100% { left: 100%; }
         }
+
+        @media (max-width: 820px) {
+          :host { padding: 1em; margin: 0.5em; }
+          .workspace { grid-template-columns: 1fr; }
+          .panel { position: static; }
+          .stage { padding: 0.5em; }
+          .canvas-wrap canvas, .canvas-wrap img { max-height: 70vh; }
+        }
       </style>
       <img src="trazzo.png" alt="Trazzo" class="title">
+
       <div class="drop-area" id="drop-area">
         <p>📁 Arrastra una imagen o haz clic aquí</p>
-        <input type="file" id="fileElem" accept="image/*,.heic,.heif">
       </div>
-      <div class="preview-container">
-        <img id="preview" src="" alt="Previsualización">
-      </div>
+      <input type="file" id="fileElem" accept="image/*,.heic,.heif">
+
       <div id="progressContainer">
         <div class="progress-bar">
           <div class="progress-bar-inner"></div>
@@ -251,35 +309,31 @@ class ImageSketchUploader extends HTMLElement {
         <p class="status" id="status"></p>
       </div>
 
-      <div class="result" id="result">
-        <h3>Resultado:</h3>
-        <div class="canvas-wrap" id="canvasWrap" title="Mantén pulsado para ver la foto original">
-          <canvas id="canvas"></canvas>
-          <img id="fallbackImg" alt="Resultado">
-          <img id="original" class="original" alt="Original">
+      <div class="workspace" id="workspace">
+        <div class="stage" id="stage">
+          <div class="canvas-wrap" id="canvasWrap" title="Mantén pulsado para ver la foto original">
+            <canvas id="canvas"></canvas>
+            <canvas id="inkCanvas" hidden></canvas>
+            <img id="fallbackImg" alt="Resultado">
+            <img id="original" class="original" alt="Original">
+          </div>
+          <p class="hint">Mantén pulsada la imagen para compararla con la original. Suelta otra foto aquí para cambiarla.</p>
         </div>
-        <p class="hint">Mantén pulsada la imagen para compararla con la original.</p>
 
-        <div class="controls">
-          <label>
-            <span>Intensidad <output id="layersOut"></output></span>
-            <input type="range" id="layers" min="1" max="10" step="0.1">
-          </label>
-          <label>
-            <span>Ángulo del trazo <output id="angleOut"></output></span>
-            <input type="range" id="angle" min="0" max="180" step="1">
-          </label>
-          <label>
-            <span>Largo del trazo <output id="sigmaOut"></output></span>
-            <input type="range" id="sigma" min="1" max="20" step="0.5">
-          </label>
+        <div class="panel">
+          <div class="seg" id="styleSeg" role="tablist" aria-label="Estilo"></div>
+          <div class="seg small" id="techSeg" aria-label="Técnica" hidden>
+            <button type="button" data-tech="hatch">Rayado</button>
+            <button type="button" data-tech="stipple">Punteado</button>
+          </div>
+          <div class="controls" id="controls"></div>
           <div class="buttons">
             <button type="button" id="reseed" class="secondary">🎲 Otro grano</button>
             <button type="button" id="reset" class="secondary">↺ Restablecer</button>
           </div>
+          <a id="downloadLink" class="download-link" href="#">⬇ Descargar PNG</a>
+          <button type="button" id="change" class="secondary">📁 Cambiar imagen</button>
         </div>
-
-        <a id="downloadLink" class="download-link" href="#">⬇ Descargar</a>
       </div>
       <p class="privacy">Tu imagen se procesa en este dispositivo y no se envía a ningún servidor.</p>
     `;
@@ -289,24 +343,23 @@ class ImageSketchUploader extends HTMLElement {
     const $ = id => this.shadowRoot.getElementById(id);
     const dropArea = $('drop-area');
     const fileElem = $('fileElem');
-    const preview = $('preview');
-    const resultDiv = $('result');
+    const workspace = $('workspace');
+    const stage = $('stage');
     const canvas = $('canvas');
+    const inkCanvas = $('inkCanvas');
     const fallbackImg = $('fallbackImg');
     const original = $('original');
     const canvasWrap = $('canvasWrap');
     const downloadLink = $('downloadLink');
     const progressContainer = $('progressContainer');
     const status = $('status');
-
-    const sliders = {
-      layers: { input: $('layers'), out: $('layersOut'), fmt: v => v.toFixed(1) },
-      sketchAngle: { input: $('angle'), out: $('angleOut'), fmt: v => `${Math.round(v)}°` },
-      sketchSigma: { input: $('sigma'), out: $('sigmaOut'), fmt: v => v.toFixed(1) },
-    };
+    const styleSeg = $('styleSeg');
+    const techSeg = $('techSeg');
+    const controls = $('controls');
 
     // Motor principal: WebGL2, en tiempo real. Si el navegador no lo admite se
-    // usa ImageMagick (WASM) en un Worker, que tarda unos segundos por cambio.
+    // usa ImageMagick (WASM) en un Worker, que tarda unos segundos por cambio
+    // (y solo ofrece el estilo Boceto).
     let gl = null;
     if (webglSupported()) {
       try {
@@ -315,8 +368,11 @@ class ImageSketchUploader extends HTMLElement {
         console.warn('WebGL no disponible, se usa ImageMagick:', err);
       }
     }
-    canvas.style.display = gl ? '' : 'none';
-    fallbackImg.style.display = gl ? 'none' : '';
+    fallbackImg.hidden = !!gl;
+
+    // El motor de plumilla se crea la primera vez que se elige ese estilo.
+    let ink = null;
+    let inkHasImage = false;
 
     // ImageMagick solo se descarga (~5 MB) si hace falta: sin WebGL, o para
     // abrir formatos que el navegador no entiende (HEIC...).
@@ -324,7 +380,9 @@ class ImageSketchUploader extends HTMLElement {
     const getMagick = () =>
       (magick ??= new TrazzoEngine(new URL('./trazzo-worker.js', import.meta.url)));
 
-    const params = { ...GL_DEFAULTS };
+    const params = { sketch: { ...GL_DEFAULTS }, ink: { ...INK_DEFAULTS } };
+    let style = 'sketch';
+    let source = null;          // foto decodificada (canvas), para pasarla al otro motor
     let uploadedBytes = null;   // para el modo ImageMagick
     let originalUrl = null;
     let resultUrl = null;
@@ -335,13 +393,94 @@ class ImageSketchUploader extends HTMLElement {
       status.textContent = text || '';
     };
 
-    const syncSliders = () => {
-      for (const [key, s] of Object.entries(sliders)) {
-        s.input.value = params[key];
-        s.out.textContent = s.fmt(params[key]);
+    // --- Selector de estilo y deslizadores --------------------------------------
+    for (const [key, s] of Object.entries(STYLES)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s.name;
+      b.dataset.style = key;
+      b.setAttribute('role', 'tab');
+      styleSeg.appendChild(b);
+    }
+    if (!gl) styleSeg.hidden = true; // sin WebGL solo hay Boceto
+
+    let sliderEls = [];
+    const buildControls = () => {
+      controls.textContent = '';
+      sliderEls = STYLES[style].sliders.map(([key, label, min, max, step, fmt, visible]) => {
+        const el = document.createElement('label');
+        el.innerHTML = `<span>${label} <output></output></span><input type="range">`;
+        const input = el.querySelector('input');
+        const out = el.querySelector('output');
+        Object.assign(input, { min, max, step });
+        input.addEventListener('input', () => {
+          params[style][key] = Number(input.value);
+          out.textContent = fmt(params[style][key]);
+          refreshVisibility();
+          apply();
+        });
+        controls.appendChild(el);
+        return { key, el, input, out, fmt, visible };
+      });
+      syncControls();
+    };
+
+    const refreshVisibility = () => {
+      for (const s of sliderEls) s.el.hidden = s.visible ? !s.visible(params[style]) : false;
+    };
+
+    const syncControls = () => {
+      for (const s of sliderEls) {
+        s.input.value = params[style][s.key];
+        s.out.textContent = s.fmt(params[style][s.key]);
+      }
+      for (const b of styleSeg.children) b.classList.toggle('on', b.dataset.style === style);
+      techSeg.hidden = style !== 'ink';
+      for (const b of techSeg.children) b.classList.toggle('on', b.dataset.tech === params.ink.technique);
+      refreshVisibility();
+    };
+
+    const engine = () => (style === 'ink' ? ink : gl);
+
+    const setStyle = next => {
+      if (next === style) return;
+      if (next === 'ink' && !ink) {
+        try {
+          ink = new TrazzoInk(inkCanvas);
+        } catch (err) {
+          console.error(err);
+          alert('No se pudo iniciar el estilo Plumilla: ' + (err?.message ?? err));
+          return;
+        }
+      }
+      style = next;
+      canvas.hidden = style !== 'sketch' || !gl;
+      inkCanvas.hidden = style !== 'ink';
+      buildControls();
+      if (style === 'ink' && source && !inkHasImage) {
+        ink.set(params.ink);
+        ink.setImage(source);
+        inkHasImage = true;
+      } else {
+        apply();
       }
     };
-    syncSliders();
+
+    styleSeg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) setStyle(b.dataset.style);
+    });
+
+    techSeg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      params.ink.technique = b.dataset.tech;
+      syncControls();
+      apply();
+    });
+
+    buildControls();
+    canvas.hidden = !gl;
 
     // --- Modo ImageMagick (sin WebGL) -----------------------------------------
     let fbTimer = 0;
@@ -351,28 +490,29 @@ class ImageSketchUploader extends HTMLElement {
       fbTimer = setTimeout(async () => {
         if (!uploadedBytes) return;
         const run = ++fbRun;
-        resultDiv.classList.add('busy');
+        stage.classList.add('busy');
         const engine = getMagick();
         if (!engine.isReady) showProgress('Cargando el motor de imagen (solo la primera vez)…');
         try {
           await engine.ready;
           showProgress('Procesando imagen…');
+          const p = params.sketch;
           const png = await engine.process(uploadedBytes.slice(0), {
-            sketchSigma: params.sketchSigma,
-            sketchAngle: params.sketchAngle,
-            layers: Math.round(params.layers),
+            sketchSigma: p.sketchSigma,
+            sketchAngle: p.sketchAngle,
+            layers: Math.round(p.layers),
           });
           if (run !== fbRun) return;
           if (resultUrl) URL.revokeObjectURL(resultUrl);
           resultUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
           fallbackImg.src = resultUrl;
-          resultDiv.style.display = 'block';
+          this.classList.add('has-image');
         } catch (err) {
           console.error(err);
           alert('Error: ' + (err?.message ?? err));
         } finally {
           if (run === fbRun) {
-            resultDiv.classList.remove('busy');
+            stage.classList.remove('busy');
             showProgress('');
           }
         }
@@ -411,25 +551,32 @@ class ImageSketchUploader extends HTMLElement {
 
         if (gl) {
           const bitmap = await decode(file);
-          // Vista previa y comparación con la versión ya girada y decodificada.
+          // Copia ya girada y decodificada: sirve para comparar y para pasarla
+          // al otro estilo sin volver a abrir el archivo.
           const c = document.createElement('canvas');
           c.width = bitmap.width; c.height = bitmap.height;
           c.getContext('2d').drawImage(bitmap, 0, 0);
+          bitmap.close?.();
+          source = c;
           const previewUrl = URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)));
           URL.revokeObjectURL(originalUrl);
           originalUrl = previewUrl;
 
-          gl.setImage(bitmap);
-          bitmap.close?.();
-          resultDiv.style.display = 'block';
+          // La plumilla (más pesada) solo se calcula si es el estilo visible;
+          // si no, al cambiar a ella.
+          inkHasImage = false;
+          if (style === 'ink') {
+            ink.setImage(source);
+            inkHasImage = true;
+          }
+          gl.setImage(source);
+          this.classList.add('has-image');
           showProgress('');
         } else {
           uploadedBytes = await file.arrayBuffer();
           renderFallback();
         }
 
-        preview.src = originalUrl;
-        preview.style.display = 'block';
         original.src = originalUrl;
       } catch (err) {
         console.error(err);
@@ -440,33 +587,27 @@ class ImageSketchUploader extends HTMLElement {
       }
     };
 
-    // --- Deslizadores -----------------------------------------------------------
+    // --- Redibujar --------------------------------------------------------------
     let frame = 0;
     const apply = () => {
-      if (gl) {
+      const e = engine();
+      if (e) {
         cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => gl.set(params));
+        frame = requestAnimationFrame(() => e.set(params[style]));
       } else {
         renderFallback();
       }
     };
 
-    for (const [key, s] of Object.entries(sliders)) {
-      s.input.addEventListener('input', () => {
-        params[key] = Number(s.input.value);
-        s.out.textContent = s.fmt(params[key]);
-        apply();
-      });
-    }
-
     $('reset').addEventListener('click', () => {
-      Object.assign(params, GL_DEFAULTS);
-      syncSliders();
+      params[style] = { ...STYLES[style].defaults };
+      syncControls();
       apply();
     });
 
     $('reseed').addEventListener('click', () => {
-      if (gl) gl.reseed();
+      const e = engine();
+      if (e) e.reseed();
       else renderFallback(); // ImageMagick ya genera ruido nuevo en cada pasada
     });
 
@@ -487,38 +628,37 @@ class ImageSketchUploader extends HTMLElement {
         .replace(/T/, '_').replace(/:/g, '-').replace(/\..+/, '');
       let url = resultUrl;
       let temp = false;
-      if (gl) {
-        url = URL.createObjectURL(await gl.toBlob());
+      const eng = engine();
+      if (eng) {
+        url = URL.createObjectURL(await eng.toBlob());
         temp = true;
       }
       if (!url) return;
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sketch_${stamp}.png`;
+      a.download = `${STYLES[style].file}_${stamp}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       if (temp) setTimeout(() => URL.revokeObjectURL(url), 10000);
     });
 
-    // --- Arrastrar y soltar ---------------------------------------------------
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(event => {
-      dropArea.addEventListener(event, e => {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-    });
+    // --- Arrastrar y soltar (en la zona inicial o sobre la imagen) --------------
+    for (const zone of [dropArea, workspace]) {
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(event =>
+        zone.addEventListener(event, e => {
+          e.preventDefault();
+          e.stopPropagation();
+        }));
+      ['dragenter', 'dragover'].forEach(event =>
+        zone.addEventListener(event, () => zone.classList.add('highlight')));
+      ['dragleave', 'drop'].forEach(event =>
+        zone.addEventListener(event, () => zone.classList.remove('highlight')));
+      zone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+    }
 
-    ['dragenter', 'dragover'].forEach(event =>
-      dropArea.addEventListener(event, () => dropArea.classList.add('highlight'))
-    );
-
-    ['dragleave', 'drop'].forEach(event =>
-      dropArea.addEventListener(event, () => dropArea.classList.remove('highlight'))
-    );
-
-    dropArea.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
     dropArea.addEventListener('click', () => fileElem.click());
+    $('change').addEventListener('click', () => fileElem.click());
     fileElem.addEventListener('change', e => {
       handleFiles(e.target.files);
       e.target.value = '';

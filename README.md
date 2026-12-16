@@ -1,4 +1,4 @@
-# Trazzo V.2
+# Trazzo V.3
 
 Convierte una foto en un boceto de tinta. Todo ocurre en el navegador: no hay
 servidor, ni PHP, ni carpeta `output/`, y la foto nunca sale del dispositivo.
@@ -13,6 +13,25 @@ real con tres deslizadores:
 Además, **Otro grano** genera otra versión aleatoria del mismo boceto y, al
 mantener pulsada la imagen, se ve la foto original para comparar.
 
+### Estilo Plumilla (V.3)
+
+Un segundo estilo, inspirado en el dibujo a plumilla: en vez de difuminar la
+foto, la dibuja con líneas de tinta reales (`trazzo-ink.js`, solo WebGL2).
+
+- **Contornos** con XDoG guiado por el flujo de los bordes (FDoG): diferencia
+  de gaussianas a lo ancho del borde y suavizado a lo largo, así que las
+  líneas salen limpias y continuas.
+- **Dirección del trazo**: un campo de flujo (*edge tangent flow*, a partir
+  del tensor de estructura) hace que las rayas sigan las curvas de la cara,
+  la ropa, etc.
+- **Sombreado por tramas**: el tono se divide en 4 niveles y cada nivel añade
+  una capa de rayado (simple, cruzado, doble cruzado) o de punteado. Las
+  rayas acaban en punta.
+
+Deslizadores: Sombras, Separación de líneas, Grosor de línea, Largo de la
+raya, Seguir la forma (0% = todas las rayas con el ángulo base), Ángulo base,
+Contorno (0 = sin contorno) y Detalle del contorno. Se procesa a 1600 px.
+
 El motor WebGL reproduce paso a paso la receta de ImageMagick
 (`trazzo-recipe.js`), con el mismo núcleo de desenfoque de movimiento, bordes,
 normalizado y fusión "color dodge", así que el resultado es equivalente.
@@ -23,8 +42,10 @@ segundos) o para abrir formatos que el navegador no entiende, como HEIC.
 ## Archivos
 
 - `index.html`: página.
-- `image-sketch-uploader.js`: el Web Component (arrastrar, deslizadores, comparar, descargar).
-- `trazzo-gl.js`: el motor WebGL2 en tiempo real.
+- `image-sketch-uploader.js`: el Web Component (arrastrar, elegir estilo, deslizadores, comparar, descargar).
+- `trazzo-gl.js`: el motor WebGL2 del estilo Boceto.
+- `trazzo-ink.js`: el motor WebGL2 del estilo Plumilla.
+- `trazzo-glkit.js`: utilidades WebGL2 compartidas por los dos motores.
 - `trazzo-worker.js`: Web Worker con ImageMagick, de reserva.
 - `trazzo-recipe.js`: la receta del efecto en ImageMagick, traducida de los comandos `convert` de `process.php`.
 - `vendor/magick-wasm/`: la librería (JS + `magick.wasm`, ~15 MB, ~5 MB comprimido) con su licencia.
