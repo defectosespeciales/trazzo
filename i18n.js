@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Trazzo — © 2026 DFX (defectosespeciales.com)
  */
-// Textos de la interfaz en español e inglés. El idioma se elige así:
-// 1) ?lang=es|en en la URL, 2) el que la persona haya escogido antes
-// (localStorage), 3) el del navegador (inglés si no es español). El cambio se aplica al momento, sin recargar.
+// Textos de la interfaz en inglés (idioma principal) y español. El idioma se
+// elige así: 1) ?lang=en|es en la URL, 2) el que la persona haya escogido antes
+// (localStorage), 3) el del navegador, 4) inglés. El cambio se aplica al
+// momento, sin recargar.
 
 const STRINGS = {
   es: {
@@ -158,7 +159,7 @@ const STRINGS = {
   },
 };
 
-export const LANGS = { es: 'ES', en: 'EN' };
+export const LANGS = { en: 'EN', es: 'ES' };
 const KEY = 'trazzo.lang';
 
 function detect() {
@@ -168,7 +169,7 @@ function detect() {
     const saved = localStorage.getItem(KEY);
     if (saved in STRINGS) return saved;
   } catch { /* almacenamiento bloqueado */ }
-  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || 'es'];
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
   for (const l of prefs) {
     const code = String(l).slice(0, 2).toLowerCase();
     if (code in STRINGS) return code;
@@ -181,8 +182,8 @@ const listeners = new Set();
 
 export const getLang = () => lang;
 
-/** Texto traducido de una clave (cae al español y luego a la propia clave). */
-export const t = key => STRINGS[lang][key] ?? STRINGS.es[key] ?? key;
+/** Texto traducido de una clave (cae al inglés y luego a la propia clave). */
+export const t = key => STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
 
 /** Traduce los elementos con data-i18n (texto) y data-i18n-<atributo> de una raíz. */
 export function translateDom(root) {
