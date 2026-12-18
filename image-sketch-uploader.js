@@ -350,6 +350,10 @@ class ImageSketchUploader extends HTMLElement {
     `;
   }
 
+  disconnectedCallback() {
+    for (const ev of ['dragover', 'drop']) window.removeEventListener(ev, this._onWindowDrag);
+  }
+
   connectedCallback() {
     const $ = id => this.shadowRoot.getElementById(id);
     const dropArea = $('drop-area');
@@ -575,7 +579,8 @@ class ImageSketchUploader extends HTMLElement {
     const handleFiles = async files => {
       if (!files.length || loading) return;
       const file = files[0];
-      const looksLikeImage = file.type.startsWith('image/') || /\.(heic|heif)$/i.test(file.name);
+      const looksLikeImage = file.type.startsWith('image/') ||
+        /\.(jpe?g|png|gif|webp|avif|bmp|tiff?|heic|heif)$/i.test(file.name);
       if (!looksLikeImage) {
         alert(t('err.notImage'));
         return;
@@ -655,7 +660,7 @@ class ImageSketchUploader extends HTMLElement {
       canvasWrap.setPointerCapture?.(e.pointerId);
       showOriginal(true);
     });
-    ['pointerup', 'lostpointercapture'].forEach(ev =>
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev =>
       canvasWrap.addEventListener(ev, () => showOriginal(false)));
     canvasWrap.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -683,7 +688,7 @@ class ImageSketchUploader extends HTMLElement {
 
     // --- Arrastrar y soltar (en la zona inicial o sobre la imagen) --------------
     for (const zone of [dropArea, workspace]) {
-      ['dragenter', 'dragleave', 'drop'].forEach(event =>
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(event =>
         zone.addEventListener(event, e => {
           e.preventDefault();
           e.stopPropagation();
@@ -694,6 +699,15 @@ class ImageSketchUploader extends HTMLElement {
         zone.addEventListener(event, () => zone.classList.remove('highlight')));
       zone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
     }
+
+    // Si la imagen cae fuera de esas zonas, el navegador la abriría en la
+    // pestaña y se perdería la aplicación: se carga igualmente.
+    this._onWindowDrag = e => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      if (e.type === 'drop') handleFiles(e.dataTransfer.files);
+    };
+    for (const ev of ['dragover', 'drop']) window.addEventListener(ev, this._onWindowDrag);
 
     dropArea.addEventListener('click', () => fileElem.click());
     $('change').addEventListener('click', () => fileElem.click());
