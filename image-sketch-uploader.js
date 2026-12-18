@@ -3,6 +3,7 @@
  */
 import { TrazzoGL, GL_DEFAULTS, webglSupported } from './trazzo-gl.js';
 import { TrazzoInk, INK_DEFAULTS } from './trazzo-ink.js';
+import { TrazzoPrint, PRINT_PRESETS, PRINT_SLIDERS, presetParams } from './trazzo-print.js';
 import { t, getLang, setLang, onLangChange, translateDom, LANGS } from './i18n.js';
 
 // Deslizadores de cada estilo: [clave, min, max, paso, formato, visible?].
@@ -30,6 +31,16 @@ const STYLES = {
       ['detail', 0, 1, 0.01, pct, p => p.contour > 0],
     ],
   },
+};
+
+// Deslizadores de los efectos de impresión (qué efecto usa cada uno: PRINT_SLIDERS).
+const PRINT_RANGES = {
+  gens: [1, 8, 1, v => `×${Math.round(v)}`],
+  size: [0.5, 2, 0.05, v => `×${v.toFixed(2)}`],
+  contrast: [0, 1, 0.01, pct],
+  grain: [0, 1, 0.01, pct],
+  wear: [0, 1, 0.01, pct],
+  shift: [0, 1, 0.01, pct],
 };
 
 class ImageSketchUploader extends HTMLElement {
@@ -161,6 +172,9 @@ class ImageSketchUploader extends HTMLElement {
         .panel {
           position: sticky;
           top: 1em;
+          max-height: calc(100vh - 2em);
+          overflow-y: auto;
+          padding-right: 4px;
           display: flex;
           flex-direction: column;
           gap: 1.1em;
@@ -238,6 +252,45 @@ class ImageSketchUploader extends HTMLElement {
 
         button.secondary:hover { background-color: #e2d9ff; }
 
+        .print h3 {
+          margin: 0 0 0.5em;
+          font-size: 0.78em;
+          font-weight: 600;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: #888;
+        }
+
+        .print[hidden] { display: none; }
+
+        .chips {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 4px;
+          margin-bottom: 0.8em;
+        }
+
+        .chips button {
+          border: 1px solid #e4def9;
+          background: #fff;
+          color: #444;
+          padding: 6px 6px;
+          font: inherit;
+          font-size: 0.8em;
+          line-height: 1.2;
+          border-radius: 7px;
+          cursor: pointer;
+          text-align: left;
+        }
+
+        .chips button:hover { border-color: var(--accent); }
+
+        .chips button.on {
+          background: var(--accent);
+          border-color: var(--accent);
+          color: #fff;
+        }
+
         .download-link {
           display: block;
           text-align: center;
@@ -299,7 +352,7 @@ class ImageSketchUploader extends HTMLElement {
         @media (max-width: 820px) {
           :host { padding: 1em; margin: 0.5em; }
           .workspace { grid-template-columns: 1fr; }
-          .panel { position: static; }
+          .panel { position: static; max-height: none; overflow: visible; }
           .lang { position: static; width: max-content; margin: 0 0 0.6em auto; }
           .stage { padding: 0.5em; }
           .canvas-wrap canvas, .canvas-wrap img { max-height: 70vh; }
@@ -325,6 +378,7 @@ class ImageSketchUploader extends HTMLElement {
           <div class="canvas-wrap" id="canvasWrap" data-i18n-title="compare.title">
             <canvas id="canvas"></canvas>
             <canvas id="inkCanvas" hidden></canvas>
+            <canvas id="printCanvas" hidden></canvas>
             <img id="fallbackImg" data-i18n-alt="result.alt">
             <img id="original" class="original" data-i18n-alt="original.alt">
           </div>
@@ -338,6 +392,11 @@ class ImageSketchUploader extends HTMLElement {
             <button type="button" data-tech="stipple" data-i18n="tech.stipple"></button>
           </div>
           <div class="controls" id="controls"></div>
+          <div class="print" id="printBox">
+            <h3 data-i18n="print.label"></h3>
+            <div class="chips" id="printSeg" role="group" data-i18n-aria-label="print.label"></div>
+            <div class="controls" id="printControls"></div>
+          </div>
           <div class="buttons">
             <button type="button" id="reseed" class="secondary" data-i18n="reseed"></button>
             <button type="button" id="reset" class="secondary" data-i18n="reset"></button>
@@ -372,6 +431,10 @@ class ImageSketchUploader extends HTMLElement {
     const techSeg = $('techSeg');
     const controls = $('controls');
     const langSeg = $('langSeg');
+    const printCanvas = $('printCanvas');
+    const printBox = $('printBox');
+    const printSeg = $('printSeg');
+    const printControls = $('printControls');
 
     // Motor principal: WebGL2, en tiempo real. Si el navegador no lo admite se
     // usa ImageMagick (WASM) en un Worker, que tarda unos segundos por cambio
@@ -403,6 +466,11 @@ class ImageSketchUploader extends HTMLElement {
     let originalUrl = null;
     let resultUrl = null;
     let loading = false;
+
+    // Efectos de impresión: se aplican sobre el lienzo del estilo elegido.
+    let printer = null;
+    let preset = 'none';
+    let print = presetParams('none');
 
     const showProgress = text => {
       progressContainer.style.display = text ? 'block' : 'none';
@@ -471,13 +539,13 @@ class ImageSketchUploader extends HTMLElement {
         }
       }
       style = next;
-      canvas.hidden = style !== 'sketch' || !gl;
-      inkCanvas.hidden = style !== 'ink';
+      updateCanvases();
       buildControls();
       if (style === 'ink' && source && !inkHasImage) {
         ink.set(params.ink);
         ink.setImage(source);
         inkHasImage = true;
+        refreshPrint();
       } else {
         apply();
       }
@@ -497,7 +565,91 @@ class ImageSketchUploader extends HTMLElement {
     });
 
     buildControls();
-    canvas.hidden = !gl;
+
+    // --- Efectos de impresión ----------------------------------------------------
+    const printing = () => !!printer && print.effect !== 'none';
+
+    const updateCanvases = () => {
+      canvas.hidden = !gl || style !== 'sketch' || printing();
+      inkCanvas.hidden = style !== 'ink' || printing();
+      printCanvas.hidden = !printing();
+    };
+
+    const refreshPrint = () => {
+      if (!printing() || !source || (style === 'ink' && !inkHasImage)) return;
+      printer.render(style === 'ink' ? inkCanvas : canvas, print);
+    };
+
+    let printFrame = 0;
+    const applyPrint = () => {
+      cancelAnimationFrame(printFrame);
+      printFrame = requestAnimationFrame(refreshPrint);
+    };
+
+    for (const key of Object.keys(PRINT_PRESETS)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.i18n = 'p.' + key;
+      b.dataset.preset = key;
+      printSeg.appendChild(b);
+    }
+
+    let printSliders = [];
+    const buildPrintControls = () => {
+      printControls.textContent = '';
+      printSliders = PRINT_SLIDERS[print.effect].map(key => {
+        const [min, max, step, fmt] = PRINT_RANGES[key];
+        const el = document.createElement('label');
+        el.innerHTML = `<span><span data-i18n="ps.${key}"></span> <output></output></span><input type="range">`;
+        const input = el.querySelector('input');
+        const out = el.querySelector('output');
+        Object.assign(input, { min, max, step });
+        input.addEventListener('input', () => {
+          print[key] = Number(input.value);
+          out.textContent = fmt(print[key]);
+          applyPrint();
+        });
+        printControls.appendChild(el);
+        return { key, input, out, fmt };
+      });
+      translateDom(printControls);
+      syncPrint();
+    };
+
+    const syncPrint = () => {
+      for (const s of printSliders) {
+        s.input.value = print[s.key];
+        s.out.textContent = s.fmt(print[s.key]);
+      }
+      for (const b of printSeg.children) b.classList.toggle('on', b.dataset.preset === preset);
+    };
+
+    // Un preset solo coloca el efecto y sus deslizadores; luego todo se puede tocar.
+    const setPreset = name => {
+      if (name !== 'none' && !printer) {
+        try {
+          printer = new TrazzoPrint(printCanvas);
+        } catch (err) {
+          console.error(err);
+          alert(t('err.print') + (err?.message ?? err));
+          return;
+        }
+      }
+      preset = name;
+      print = presetParams(name);
+      updateCanvases();
+      buildPrintControls();
+      refreshPrint();
+    };
+
+    printSeg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) setPreset(b.dataset.preset);
+    });
+
+    if (!gl) printBox.hidden = true; // los efectos necesitan WebGL2
+    buildPrintControls();
+    updateCanvases();
 
     // --- Idioma -----------------------------------------------------------------
     for (const [code, label] of Object.entries(LANGS)) {
@@ -613,6 +765,7 @@ class ImageSketchUploader extends HTMLElement {
             inkHasImage = true;
           }
           gl.setImage(source);
+          refreshPrint();
           this.classList.add('has-image');
           showProgress('');
         } else {
@@ -636,7 +789,10 @@ class ImageSketchUploader extends HTMLElement {
       const e = engine();
       if (e) {
         cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => e.set(params[style]));
+        frame = requestAnimationFrame(() => {
+          e.set(params[style]);
+          refreshPrint();
+        });
       } else {
         renderFallback();
       }
@@ -644,14 +800,21 @@ class ImageSketchUploader extends HTMLElement {
 
     $('reset').addEventListener('click', () => {
       params[style] = { ...STYLES[style].defaults };
+      print = presetParams(preset);
       syncControls();
+      syncPrint();
       apply();
     });
 
     $('reseed').addEventListener('click', () => {
       const e = engine();
-      if (e) e.reseed();
-      else renderFallback(); // ImageMagick ya genera ruido nuevo en cada pasada
+      if (e) {
+        e.reseed();
+        printer?.reseed();
+        refreshPrint();
+      } else {
+        renderFallback();
+      } // ImageMagick ya genera ruido nuevo en cada pasada
     });
 
     // Mantener pulsado el resultado muestra la foto original.
@@ -671,7 +834,7 @@ class ImageSketchUploader extends HTMLElement {
         .replace(/T/, '_').replace(/:/g, '-').replace(/\..+/, '');
       let url = resultUrl;
       let temp = false;
-      const eng = engine();
+      const eng = printing() ? printer : engine();
       if (eng) {
         url = URL.createObjectURL(await eng.toBlob());
         temp = true;
@@ -679,7 +842,8 @@ class ImageSketchUploader extends HTMLElement {
       if (!url) return;
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${t('file.' + style)}_${stamp}.png`;
+      const fx = printing() ? `_${preset}` : '';
+      a.download = `${t('file.' + style)}${fx}_${stamp}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
