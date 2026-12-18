@@ -3,33 +3,31 @@
  */
 import { TrazzoGL, GL_DEFAULTS, webglSupported } from './trazzo-gl.js';
 import { TrazzoInk, INK_DEFAULTS } from './trazzo-ink.js';
+import { t, getLang, setLang, onLangChange, translateDom, LANGS } from './i18n.js';
 
-// Deslizadores de cada estilo: [clave, etiqueta, min, max, paso, formato]
+// Deslizadores de cada estilo: [clave, min, max, paso, formato, visible?].
+// La etiqueta de cada uno es la clave de texto 's.<clave>' de i18n.js.
 const pct = v => `${Math.round(v * 100)}%`;
 const STYLES = {
   sketch: {
-    name: 'Boceto',
     defaults: GL_DEFAULTS,
-    file: 'boceto',
     sliders: [
-      ['layers', 'Intensidad', 1, 10, 0.1, v => v.toFixed(1)],
-      ['sketchAngle', 'Ángulo del trazo', 0, 180, 1, v => `${Math.round(v)}°`],
-      ['sketchSigma', 'Largo del trazo', 1, 20, 0.5, v => v.toFixed(1)],
+      ['layers', 1, 10, 0.1, v => v.toFixed(1)],
+      ['sketchAngle', 0, 180, 1, v => `${Math.round(v)}°`],
+      ['sketchSigma', 1, 20, 0.5, v => v.toFixed(1)],
     ],
   },
   ink: {
-    name: 'Plumilla',
     defaults: INK_DEFAULTS,
-    file: 'plumilla',
     sliders: [
-      ['shade', 'Sombras', 0.3, 2, 0.05, v => `×${v.toFixed(2)}`],
-      ['spacing', 'Separación de líneas', 4, 20, 0.5, v => `${v.toFixed(1)} px`],
-      ['width', 'Grosor de línea', 0.5, 3.5, 0.1, v => `${v.toFixed(1)} px`],
-      ['length', 'Largo de la raya', 5, 48, 1, v => `${Math.round(v)} px`, p => p.technique === 'hatch'],
-      ['follow', 'Seguir la forma', 0, 1, 0.01, pct],
-      ['angle', 'Ángulo base', 0, 180, 1, v => `${Math.round(v)}°`],
-      ['contour', 'Contorno', 0, 2.5, 0.1, v => (v === 0 ? 'sin contorno' : v.toFixed(1))],
-      ['detail', 'Detalle del contorno', 0, 1, 0.01, pct, p => p.contour > 0],
+      ['shade', 0.3, 2, 0.05, v => `×${v.toFixed(2)}`],
+      ['spacing', 4, 20, 0.5, v => `${v.toFixed(1)} px`],
+      ['width', 0.5, 3.5, 0.1, v => `${v.toFixed(1)} px`],
+      ['length', 5, 48, 1, v => `${Math.round(v)} px`, p => p.technique === 'hatch'],
+      ['follow', 0, 1, 0.01, pct],
+      ['angle', 0, 180, 1, v => `${Math.round(v)}°`],
+      ['contour', 0, 2.5, 0.1, v => (v === 0 ? t('noContour') : v.toFixed(1))],
+      ['detail', 0, 1, 0.01, pct, p => p.contour > 0],
     ],
   },
 };
@@ -53,7 +51,18 @@ class ImageSketchUploader extends HTMLElement {
           border-radius: 12px;
           box-shadow: 0 8px 20px rgba(0,0,0,0.05);
           box-sizing: border-box;
+          position: relative;
         }
+
+        .lang {
+          position: absolute;
+          top: 1em;
+          right: 1em;
+          padding: 3px;
+          gap: 2px;
+        }
+
+        .lang button { padding: 4px 9px; font-size: 0.78em; letter-spacing: 0.04em; }
 
         .title {
           display: block;
@@ -291,14 +300,16 @@ class ImageSketchUploader extends HTMLElement {
           :host { padding: 1em; margin: 0.5em; }
           .workspace { grid-template-columns: 1fr; }
           .panel { position: static; }
+          .lang { position: static; width: max-content; margin: 0 0 0.6em auto; }
           .stage { padding: 0.5em; }
           .canvas-wrap canvas, .canvas-wrap img { max-height: 70vh; }
         }
       </style>
+      <div class="seg lang" id="langSeg" role="group" data-i18n-aria-label="lang.label"></div>
       <img src="trazzo.png" alt="Trazzo" class="title">
 
       <div class="drop-area" id="drop-area">
-        <p>📁 Arrastra una imagen o haz clic aquí</p>
+        <p data-i18n="drop"></p>
       </div>
       <input type="file" id="fileElem" accept="image/*,.heic,.heif">
 
@@ -311,31 +322,31 @@ class ImageSketchUploader extends HTMLElement {
 
       <div class="workspace" id="workspace">
         <div class="stage" id="stage">
-          <div class="canvas-wrap" id="canvasWrap" title="Mantén pulsado para ver la foto original">
+          <div class="canvas-wrap" id="canvasWrap" data-i18n-title="compare.title">
             <canvas id="canvas"></canvas>
             <canvas id="inkCanvas" hidden></canvas>
-            <img id="fallbackImg" alt="Resultado">
-            <img id="original" class="original" alt="Original">
+            <img id="fallbackImg" data-i18n-alt="result.alt">
+            <img id="original" class="original" data-i18n-alt="original.alt">
           </div>
-          <p class="hint">Mantén pulsada la imagen para compararla con la original. Suelta otra foto aquí para cambiarla.</p>
+          <p class="hint" data-i18n="hint"></p>
         </div>
 
         <div class="panel">
-          <div class="seg" id="styleSeg" role="tablist" aria-label="Estilo"></div>
-          <div class="seg small" id="techSeg" aria-label="Técnica" hidden>
-            <button type="button" data-tech="hatch">Rayado</button>
-            <button type="button" data-tech="stipple">Punteado</button>
+          <div class="seg" id="styleSeg" role="tablist" data-i18n-aria-label="style.label"></div>
+          <div class="seg small" id="techSeg" data-i18n-aria-label="tech.label" hidden>
+            <button type="button" data-tech="hatch" data-i18n="tech.hatch"></button>
+            <button type="button" data-tech="stipple" data-i18n="tech.stipple"></button>
           </div>
           <div class="controls" id="controls"></div>
           <div class="buttons">
-            <button type="button" id="reseed" class="secondary">🎲 Otro grano</button>
-            <button type="button" id="reset" class="secondary">↺ Restablecer</button>
+            <button type="button" id="reseed" class="secondary" data-i18n="reseed"></button>
+            <button type="button" id="reset" class="secondary" data-i18n="reset"></button>
           </div>
-          <a id="downloadLink" class="download-link" href="#">⬇ Descargar PNG</a>
-          <button type="button" id="change" class="secondary">📁 Cambiar imagen</button>
+          <a id="downloadLink" class="download-link" href="#" data-i18n="download"></a>
+          <button type="button" id="change" class="secondary" data-i18n="change"></button>
         </div>
       </div>
-      <p class="privacy">Tu imagen se procesa en este dispositivo y no se envía a ningún servidor.</p>
+      <p class="privacy" data-i18n="privacy"></p>
     `;
   }
 
@@ -356,6 +367,7 @@ class ImageSketchUploader extends HTMLElement {
     const styleSeg = $('styleSeg');
     const techSeg = $('techSeg');
     const controls = $('controls');
+    const langSeg = $('langSeg');
 
     // Motor principal: WebGL2, en tiempo real. Si el navegador no lo admite se
     // usa ImageMagick (WASM) en un Worker, que tarda unos segundos por cambio
@@ -394,10 +406,10 @@ class ImageSketchUploader extends HTMLElement {
     };
 
     // --- Selector de estilo y deslizadores --------------------------------------
-    for (const [key, s] of Object.entries(STYLES)) {
+    for (const key of Object.keys(STYLES)) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = s.name;
+      b.dataset.i18n = 'style.' + key;
       b.dataset.style = key;
       b.setAttribute('role', 'tab');
       styleSeg.appendChild(b);
@@ -407,9 +419,9 @@ class ImageSketchUploader extends HTMLElement {
     let sliderEls = [];
     const buildControls = () => {
       controls.textContent = '';
-      sliderEls = STYLES[style].sliders.map(([key, label, min, max, step, fmt, visible]) => {
+      sliderEls = STYLES[style].sliders.map(([key, min, max, step, fmt, visible]) => {
         const el = document.createElement('label');
-        el.innerHTML = `<span>${label} <output></output></span><input type="range">`;
+        el.innerHTML = `<span><span data-i18n="s.${key}"></span> <output></output></span><input type="range">`;
         const input = el.querySelector('input');
         const out = el.querySelector('output');
         Object.assign(input, { min, max, step });
@@ -422,6 +434,7 @@ class ImageSketchUploader extends HTMLElement {
         controls.appendChild(el);
         return { key, el, input, out, fmt, visible };
       });
+      translateDom(controls);
       syncControls();
     };
 
@@ -449,7 +462,7 @@ class ImageSketchUploader extends HTMLElement {
           ink = new TrazzoInk(inkCanvas);
         } catch (err) {
           console.error(err);
-          alert('No se pudo iniciar el estilo Plumilla: ' + (err?.message ?? err));
+          alert(t('err.ink') + (err?.message ?? err));
           return;
         }
       }
@@ -482,6 +495,31 @@ class ImageSketchUploader extends HTMLElement {
     buildControls();
     canvas.hidden = !gl;
 
+    // --- Idioma -----------------------------------------------------------------
+    for (const [code, label] of Object.entries(LANGS)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.lang = code;
+      b.dataset.lang = code;
+      langSeg.appendChild(b);
+    }
+    const applyLang = () => {
+      translateDom(this.shadowRoot);
+      for (const b of langSeg.children) {
+        const on = b.dataset.lang === getLang();
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on);
+      }
+      syncControls(); // los valores con texto ("sin contorno") cambian de idioma
+    };
+    langSeg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) setLang(b.dataset.lang);
+    });
+    onLangChange(applyLang);
+    applyLang();
+
     // --- Modo ImageMagick (sin WebGL) -----------------------------------------
     let fbTimer = 0;
     let fbRun = 0;
@@ -492,10 +530,10 @@ class ImageSketchUploader extends HTMLElement {
         const run = ++fbRun;
         stage.classList.add('busy');
         const engine = getMagick();
-        if (!engine.isReady) showProgress('Cargando el motor de imagen (solo la primera vez)…');
+        if (!engine.isReady) showProgress(t('progress.engine'));
         try {
           await engine.ready;
-          showProgress('Procesando imagen…');
+          showProgress(t('progress.processing'));
           const p = params.sketch;
           const png = await engine.process(uploadedBytes.slice(0), {
             sketchSigma: p.sketchSigma,
@@ -509,7 +547,7 @@ class ImageSketchUploader extends HTMLElement {
           this.classList.add('has-image');
         } catch (err) {
           console.error(err);
-          alert('Error: ' + (err?.message ?? err));
+          alert(t('err.prefix') + (err?.message ?? err));
         } finally {
           if (run === fbRun) {
             stage.classList.remove('busy');
@@ -527,7 +565,7 @@ class ImageSketchUploader extends HTMLElement {
         return await createImageBitmap(file, { imageOrientation: 'from-image' });
       } catch {
         const engine = getMagick();
-        showProgress('Abriendo un formato especial (solo la primera vez tarda más)…');
+        showProgress(t('progress.special'));
         await engine.ready;
         const png = await engine.decode(await file.arrayBuffer());
         return await createImageBitmap(new Blob([png], { type: 'image/png' }));
@@ -539,12 +577,12 @@ class ImageSketchUploader extends HTMLElement {
       const file = files[0];
       const looksLikeImage = file.type.startsWith('image/') || /\.(heic|heif)$/i.test(file.name);
       if (!looksLikeImage) {
-        alert('Por favor, selecciona una imagen válida.');
+        alert(t('err.notImage'));
         return;
       }
 
       loading = true;
-      showProgress('Abriendo la imagen…');
+      showProgress(t('progress.opening'));
       try {
         if (originalUrl) URL.revokeObjectURL(originalUrl);
         originalUrl = URL.createObjectURL(file);
@@ -581,7 +619,7 @@ class ImageSketchUploader extends HTMLElement {
       } catch (err) {
         console.error(err);
         showProgress('');
-        alert('No se pudo abrir la imagen: ' + (err?.message ?? err));
+        alert(t('err.open') + (err?.message ?? err));
       } finally {
         loading = false;
       }
@@ -617,7 +655,7 @@ class ImageSketchUploader extends HTMLElement {
       canvasWrap.setPointerCapture?.(e.pointerId);
       showOriginal(true);
     });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev =>
+    ['pointerup', 'lostpointercapture'].forEach(ev =>
       canvasWrap.addEventListener(ev, () => showOriginal(false)));
     canvasWrap.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -636,7 +674,7 @@ class ImageSketchUploader extends HTMLElement {
       if (!url) return;
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${STYLES[style].file}_${stamp}.png`;
+      a.download = `${t('file.' + style)}_${stamp}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -645,7 +683,7 @@ class ImageSketchUploader extends HTMLElement {
 
     // --- Arrastrar y soltar (en la zona inicial o sobre la imagen) --------------
     for (const zone of [dropArea, workspace]) {
-      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(event =>
+      ['dragenter', 'dragleave', 'drop'].forEach(event =>
         zone.addEventListener(event, e => {
           e.preventDefault();
           e.stopPropagation();
@@ -680,7 +718,7 @@ class TrazzoEngine {
           this.isReady = true;
           resolve();
         } else if (data.type === 'init-error') {
-          reject(new Error('No se pudo cargar el motor de imagen: ' + data.error));
+          reject(new Error(t('err.engineLoad') + data.error));
         } else {
           const job = this.pending.get(data.id);
           if (!job) return;
@@ -690,7 +728,7 @@ class TrazzoEngine {
         }
       });
       this.worker.addEventListener('error', e =>
-        reject(new Error('No se pudo iniciar el motor de imagen: ' + (e.message || 'error desconocido')))
+        reject(new Error(t('err.engineStart') + (e.message || t('err.unknown'))))
       );
     });
     // Evita avisos de "promesa rechazada sin manejar" si falla antes de usarse.

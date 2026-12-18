@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Trazzo — © 2026 DFX (defectosespeciales.com)
  */
+import { t } from './i18n.js';
 // Utilidades WebGL2 compartidas por los motores de Trazzo: compilar shaders,
 // crear texturas/framebuffers, dibujar un pase a pantalla completa y calcular
 // percentiles (para normalizar como -normalize de ImageMagick).
@@ -57,7 +58,7 @@ export class GLKit {
       alpha: false,
     });
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
-      throw new Error('Este navegador no admite WebGL2 con texturas en coma flotante.');
+      throw new Error(t('err.webgl'));
     }
     this.gl = gl;
 
@@ -161,7 +162,7 @@ export class GLKit {
   /** PNG del contenido actual del lienzo. */
   toBlob() {
     return new Promise((resolve, reject) =>
-      this.canvas.toBlob(b => (b ? resolve(b) : reject(new Error('No se pudo exportar la imagen.'))), 'image/png'));
+      this.canvas.toBlob(b => (b ? resolve(b) : reject(new Error(t('err.export')))), 'image/png'));
   }
 
   /** Reduce una imagen para que quepa en size x size, con la calidad alta del navegador. */
