@@ -184,11 +184,18 @@ class ImageSketchUploader extends HTMLElement {
           top: 1em;
           max-height: calc(100vh - 2em);
           overflow-y: auto;
-          padding-right: 4px;
+          scrollbar-gutter: stable;
+          padding-right: 16px;
+          scrollbar-width: thin;
+          scrollbar-color: var(--ink) transparent;
           display: flex;
           flex-direction: column;
           gap: 1.1em;
         }
+
+        .panel::-webkit-scrollbar { width: 6px; }
+        .panel::-webkit-scrollbar-track { background: transparent; }
+        .panel::-webkit-scrollbar-thumb { background: var(--ink); }
 
         /* Selectores segmentados (idioma, estilo, técnica) */
         .seg {
@@ -409,7 +416,7 @@ class ImageSketchUploader extends HTMLElement {
         @media (max-width: 820px) {
           :host { padding: 1em; margin: 0.5em; }
           .workspace { grid-template-columns: 1fr; }
-          .panel { position: static; max-height: none; overflow: visible; }
+          .panel { position: static; max-height: none; overflow: visible; padding-right: 0; }
           .lang { position: static; width: max-content; margin: 0 0 0.6em auto; }
           .stage { padding: 0.5em; }
           .canvas-wrap canvas, .canvas-wrap img { max-height: 70vh; }
