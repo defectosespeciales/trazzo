@@ -326,6 +326,20 @@ class ImageSketchUploader extends HTMLElement {
 
         .print[hidden] { display: none; }
 
+        .controls label.check {
+          display: flex;
+          align-items: center;
+          gap: 0.5em;
+          cursor: pointer;
+        }
+
+        .controls label.check input {
+          width: 16px;
+          height: 16px;
+          margin: 0;
+          accent-color: var(--ink);
+        }
+
         .chips {
           display: grid;
           grid-template-columns: 1fr 1fr;
@@ -662,8 +676,20 @@ class ImageSketchUploader extends HTMLElement {
     const buildPrintControls = () => {
       printControls.textContent = '';
       printSliders = PRINT_SLIDERS[print.effect].map(key => {
-        const [min, max, step, fmt] = PRINT_RANGES[key];
         const el = document.createElement('label');
+        if (key === 'paper') {
+          // Opción de sí/no: casilla en lugar de deslizador.
+          el.className = 'check';
+          el.innerHTML = `<input type="checkbox"><span data-i18n="ps.${key}"></span>`;
+          const input = el.querySelector('input');
+          input.addEventListener('change', () => {
+            print[key] = input.checked ? 1 : 0;
+            applyPrint();
+          });
+          printControls.appendChild(el);
+          return { key, input, check: true };
+        }
+        const [min, max, step, fmt] = PRINT_RANGES[key];
         el.innerHTML = `<span><span data-i18n="ps.${key}"></span> <output></output></span><input type="range">`;
         const input = el.querySelector('input');
         const out = el.querySelector('output');
@@ -682,6 +708,10 @@ class ImageSketchUploader extends HTMLElement {
 
     const syncPrint = () => {
       for (const s of printSliders) {
+        if (s.check) {
+          s.input.checked = !!print[s.key];
+          continue;
+        }
         s.input.value = print[s.key];
         s.out.textContent = s.fmt(print[s.key]);
       }

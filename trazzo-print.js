@@ -22,6 +22,7 @@ export const PRINT_DEFAULTS = Object.freeze({
   size: 1,        // tamaño de la trama o de los puntos (multiplicador)
   shift: 0.5,     // desplazamiento: inclinación, registro, arrastre
   gens: 4,        // número de copias (fotocopia de fotocopia)
+  paper: 1,       // matricial: 1 = papel continuo (bandas verdes y agujeros), 0 = folio blanco
 });
 
 // Presets: un efecto y la posición de sus deslizadores.
@@ -51,7 +52,7 @@ export const PRINT_SLIDERS = {
   lowink: ['grain', 'wear'],
   fax: ['size', 'contrast', 'grain', 'wear'],
   newspaper: ['size', 'contrast', 'grain', 'wear'],
-  dotmatrix: ['size', 'contrast', 'wear', 'shift'],
+  dotmatrix: ['size', 'contrast', 'wear', 'shift', 'paper'],
   glitch: ['wear', 'shift'],
   riso: ['contrast', 'grain', 'wear', 'shift'],
   stamp: ['contrast', 'grain', 'wear'],
@@ -69,7 +70,8 @@ uniform float S;         // escala: lado mayor / 1024
 uniform uint seed;
 uniform int toCanvas;    // 1 si se dibuja en el lienzo (origen abajo)
 uniform float uContrast, uGrain, uWear, uSize, uShift;
-uniform float uMed;      // mediana del gris de la entrada (para umbrales que se adapten)
+uniform float uMed;
+uniform int uPaper;      // matricial: papel continuo sí/no      // mediana del gris de la entrada (para umbrales que se adapten)
 
 // Umbral adaptado a la imagen: un dibujo casi blanco necesita un umbral alto
 // para no perder el trazo fino; uno con mucha trama gris, uno más bajo.
@@ -312,10 +314,10 @@ void main() {
   float dotv = 1.0 - smoothstep(0.42, 0.6, length(f));
   float ink = on * dotv * fade * ribbon;
   // Papel continuo: bandas verdes, perforado y agujeros de arrastre.
-  float bar = mod(floor(p.y / (res.y / 22.0)), 2.0);
+  float bar = uPaper == 1 ? mod(floor(p.y / (res.y / 22.0)), 2.0) : 0.0;
   vec3 paper = mix(vec3(0.98, 0.98, 0.96), vec3(0.86, 0.94, 0.86), bar);
   float side = min(p.x, res.x - p.x);
-  if (side < margin) {
+  if (uPaper == 1 && side < margin) {
     paper = vec3(0.98, 0.98, 0.96);
     ink = 0.0;
     float hy = margin;
@@ -553,6 +555,7 @@ export class TrazzoPrint {
       uSize: ['1f', p.size],
       uShift: ['1f', p.shift],
       uMed: ['1f', med],
+      uPaper: ['1i', p.paper ? 1 : 0],
     };
     const toCanvas = ['1i', 1];
     const t = this.targets;

@@ -62,6 +62,7 @@ const STRINGS = {
     'ps.grain': 'Grano',
     'ps.wear': 'Desgaste',
     'ps.shift': 'Desplazamiento',
+    'ps.paper': 'Papel continuo (bandas y agujeros)',
 
     'progress.engine': 'Cargando el motor de imagen (solo la primera vez)…',
     'progress.processing': 'Procesando imagen…',
@@ -137,6 +138,7 @@ const STRINGS = {
     'ps.grain': 'Grain',
     'ps.wear': 'Wear',
     'ps.shift': 'Shift',
+    'ps.paper': 'Continuous paper (bars and holes)',
 
     'progress.engine': 'Loading the image engine (first time only)…',
     'progress.processing': 'Processing image…',
