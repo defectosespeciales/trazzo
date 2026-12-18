@@ -314,7 +314,7 @@ class ImageSketchUploader extends HTMLElement {
           font-weight: 600;
           letter-spacing: 0.06em;
           text-transform: uppercase;
-          color: #888;
+          color: var(--muted);
         }
 
         .print[hidden] { display: none; }
@@ -327,24 +327,23 @@ class ImageSketchUploader extends HTMLElement {
         }
 
         .chips button {
-          border: 1px solid #e4def9;
-          background: #fff;
-          color: #444;
+          border: 2px solid var(--ink);
+          background: var(--paper);
+          color: var(--muted);
           padding: 6px 6px;
           font: inherit;
-          font-size: 0.8em;
+          font-size: 12px;
           line-height: 1.2;
-          border-radius: 7px;
           cursor: pointer;
           text-align: left;
         }
 
-        .chips button:hover { border-color: var(--accent); }
+        .chips button:not(.on):hover { background: #eee; color: var(--ink); }
 
         .chips button.on {
-          background: var(--accent);
-          border-color: var(--accent);
-          color: #fff;
+          background: var(--ink);
+          color: var(--paper);
+          font-weight: bold;
         }
 
         .download-link {
