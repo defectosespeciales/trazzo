@@ -50,30 +50,40 @@ class ImageSketchUploader extends HTMLElement {
 
     this.shadowRoot.innerHTML = `
       <style>
+        /* Estilo DFX (compañera de Fanzinesque): Courier, monocromo, sin esquinas redondeadas */
         :host {
-          --accent: #6c5ce7;
-          --accent-soft: #f0ebff;
+          --ink: #000;
+          --paper: #fff;
+          --grey: #f4f4f4;
+          --grey-2: #e6e6e6;
+          --muted: #555;
+          /* alias por compatibilidad con reglas antiguas */
+          --accent: var(--ink);
+          --accent-soft: var(--grey);
           display: block;
-          font-family: 'Segoe UI', sans-serif;
+          font-family: 'Courier New', Courier, monospace;
+          color: #222;
           max-width: 1200px;
           margin: 1.5em auto;
           padding: 1.5em 2em 2em;
-          background: #fff;
-          border-radius: 12px;
-          box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+          background: var(--paper);
           box-sizing: border-box;
           position: relative;
         }
+
+        *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
+
+        button, input, select { font-family: inherit; }
+
+        :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
         .lang {
           position: absolute;
           top: 1em;
           right: 1em;
-          padding: 3px;
-          gap: 2px;
         }
 
-        .lang button { padding: 4px 9px; font-size: 0.78em; letter-spacing: 0.04em; }
+        .lang button { padding: 4px 10px; font-size: 14px; font-weight: bold; }
 
         .title {
           display: block;
@@ -85,19 +95,22 @@ class ImageSketchUploader extends HTMLElement {
         .drop-area {
           max-width: 640px;
           margin: 0 auto;
-          border: 2px dashed #ccc;
-          border-radius: 12px;
+          border: 2px dashed #666;
+          background: var(--grey);
           padding: 48px 24px;
           text-align: center;
           cursor: pointer;
-          transition: all 0.3s ease;
-          color: #888;
+          transition: border-color .2s, background .2s;
+          color: #444;
         }
+
+        .drop-area:hover { border-color: var(--ink); }
 
         .drop-area.highlight,
         .workspace.highlight .stage {
-          border-color: var(--accent);
-          background-color: var(--accent-soft);
+          border-color: var(--ink);
+          border-style: dashed;
+          background-color: #e9e9e9;
         }
 
         :host(.has-image) .drop-area { display: none; }
@@ -120,12 +133,11 @@ class ImageSketchUploader extends HTMLElement {
         :host(.has-image) .workspace { display: grid; }
 
         .stage {
-          border: 2px dashed transparent;
-          border-radius: 14px;
-          background: #f7f7f9;
+          border: 2px solid var(--ink);
+          background: var(--grey);
           padding: 1em;
           text-align: center;
-          transition: all 0.3s ease;
+          transition: background .2s;
         }
 
         .canvas-wrap {
@@ -143,9 +155,8 @@ class ImageSketchUploader extends HTMLElement {
         .canvas-wrap img {
           max-width: 100%;
           max-height: calc(100vh - 190px);
-          border-radius: 8px;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.08);
-          background: #fff;
+          border: 1px solid #ccc;
+          background: var(--paper);
         }
 
         .canvas-wrap .original {
@@ -155,7 +166,6 @@ class ImageSketchUploader extends HTMLElement {
           height: 100%;
           object-fit: contain;
           display: none;
-          box-shadow: none;
         }
 
         .canvas-wrap.show-original .original { display: block; }
@@ -163,8 +173,8 @@ class ImageSketchUploader extends HTMLElement {
         .stage.busy .canvas-wrap { opacity: 0.6; }
 
         .hint {
-          color: #aaa;
-          font-size: 0.8em;
+          color: #666;
+          font-size: 12px;
           margin: 0.8em 0 0;
           line-height: 1.4;
         }
@@ -180,40 +190,44 @@ class ImageSketchUploader extends HTMLElement {
           gap: 1.1em;
         }
 
+        /* Selectores segmentados (idioma, estilo, técnica) */
         .seg {
           display: flex;
-          background: var(--accent-soft);
-          border-radius: 10px;
-          padding: 4px;
-          gap: 4px;
+          border: 2px solid var(--ink);
+          background: var(--paper);
         }
 
         .seg button {
           flex: 1;
-          border: none;
-          background: transparent;
-          color: var(--accent);
+          border: 0;
+          background: var(--paper);
+          color: var(--muted);
           padding: 8px 10px;
           font: inherit;
-          font-size: 0.95em;
-          border-radius: 7px;
+          font-size: 15px;
           cursor: pointer;
         }
 
+        .seg button + button { border-left: 2px solid var(--ink); }
+
+        .seg button:not(.on):hover { background: #eee; color: var(--ink); }
+
         .seg button.on {
-          background: var(--accent);
-          color: #fff;
+          background: var(--ink);
+          color: var(--paper);
+          font-weight: bold;
+          cursor: default;
         }
 
         .seg[hidden] { display: none; }
 
-        .seg.small button { font-size: 0.85em; padding: 6px 8px; }
+        .seg.small button { font-size: 13px; padding: 6px 8px; }
 
         .controls label {
           display: block;
-          margin-bottom: 0.8em;
-          color: #444;
-          font-size: 0.92em;
+          margin-bottom: 0.9em;
+          color: #333;
+          font-size: 14px;
         }
 
         .controls label[hidden] { display: none; }
@@ -224,14 +238,56 @@ class ImageSketchUploader extends HTMLElement {
         }
 
         .controls output {
-          color: var(--accent);
+          color: var(--ink);
+          font-weight: bold;
           font-variant-numeric: tabular-nums;
         }
 
+        /* Deslizadores: pista fina negra y tirador cuadrado */
         .controls input[type="range"] {
+          -webkit-appearance: none;
+          appearance: none;
           width: 100%;
-          accent-color: var(--accent);
+          height: 18px;
+          margin: 4px 0 0;
+          background: transparent;
+          cursor: pointer;
+          accent-color: var(--ink);
         }
+
+        .controls input[type="range"]::-webkit-slider-runnable-track {
+          height: 2px;
+          background: var(--ink);
+        }
+
+        .controls input[type="range"]::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 14px;
+          height: 14px;
+          margin-top: -6px;
+          background: var(--ink);
+          border: 2px solid var(--ink);
+        }
+
+        .controls input[type="range"]::-moz-range-track {
+          height: 2px;
+          background: var(--ink);
+        }
+
+        .controls input[type="range"]::-moz-range-thumb {
+          width: 10px;
+          height: 10px;
+          background: var(--ink);
+          border: 2px solid var(--ink);
+        }
+
+        .controls input[type="range"]:hover::-webkit-slider-thumb,
+        .controls input[type="range"]:focus-visible::-webkit-slider-thumb { background: var(--paper); }
+
+        .controls input[type="range"]:hover::-moz-range-thumb,
+        .controls input[type="range"]:focus-visible::-moz-range-thumb { background: var(--paper); }
+
+        .controls input[type="range"]:focus-visible { outline-offset: 4px; }
 
         .buttons {
           display: flex;
@@ -242,15 +298,15 @@ class ImageSketchUploader extends HTMLElement {
           flex: 1;
           padding: 8px 12px;
           font: inherit;
-          font-size: 0.9em;
-          border: none;
-          border-radius: 10px;
-          background-color: var(--accent-soft);
-          color: var(--accent);
+          font-size: 14px;
+          border: 2px solid var(--ink);
+          background-color: var(--grey);
+          color: #333;
           cursor: pointer;
+          transition: background .2s;
         }
 
-        button.secondary:hover { background-color: #e2d9ff; }
+        button.secondary:hover { background-color: var(--grey-2); }
 
         .print h3 {
           margin: 0 0 0.5em;
@@ -295,13 +351,16 @@ class ImageSketchUploader extends HTMLElement {
           display: block;
           text-align: center;
           padding: 12px 20px;
-          background-color: #2d3436;
-          color: #fff;
+          font-size: 18px;
+          font-weight: bold;
+          background-color: var(--ink);
+          color: var(--paper);
+          border: 2px solid var(--ink);
           text-decoration: none;
-          border-radius: 10px;
+          transition: background .2s;
         }
 
-        .download-link:hover { background-color: #000; }
+        .download-link:hover { background-color: #333; }
 
         /* Barra de progreso (indeterminada) */
         #progressContainer {
@@ -312,9 +371,9 @@ class ImageSketchUploader extends HTMLElement {
 
         .progress-bar {
           width: 100%;
-          height: 6px;
-          background: #e0e0e0;
-          border-radius: 4px;
+          height: 10px;
+          background: var(--paper);
+          border: 2px solid var(--ink);
           overflow: hidden;
           position: relative;
         }
@@ -322,8 +381,7 @@ class ImageSketchUploader extends HTMLElement {
         .progress-bar-inner {
           width: 30%;
           height: 100%;
-          background: var(--accent);
-          border-radius: 4px;
+          background: var(--ink);
           animation: loading 1s linear infinite;
           position: absolute;
           left: -30%;
@@ -331,15 +389,15 @@ class ImageSketchUploader extends HTMLElement {
 
         .status {
           text-align: center;
-          color: #888;
-          font-size: 0.9em;
+          color: var(--muted);
+          font-size: 13px;
           margin: 0.8em 0 0;
         }
 
         .privacy {
           text-align: center;
-          color: #aaa;
-          font-size: 0.8em;
+          color: #777;
+          font-size: 12px;
           margin: 1.5em 0 0;
         }
 
