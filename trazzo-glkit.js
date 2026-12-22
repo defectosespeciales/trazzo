@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Trazzo — © 2026 DFX (defectosespeciales.com)
+/* Trazzo — © 2026 DFX (defectosespeciales.com)
+ * Autor: DFX. Todos los derechos reservados.
  */
 import { t } from './i18n.js';
 // Utilidades WebGL2 compartidas por los motores de Trazzo: compilar shaders,

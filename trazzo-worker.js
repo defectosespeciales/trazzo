@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Trazzo — © 2026 DFX (defectosespeciales.com)
+/* Trazzo — © 2026 DFX (defectosespeciales.com)
+ * Autor: DFX. Todos los derechos reservados.
  */
 // Web Worker: carga ImageMagick (WASM) una sola vez y procesa las imágenes
 // fuera del hilo principal para que la interfaz no se congele.

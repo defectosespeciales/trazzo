@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Trazzo — © 2026 DFX (defectosespeciales.com)
+/* Trazzo — © 2026 DFX (defectosespeciales.com)
+ * Autor: DFX. Todos los derechos reservados.
  */
 // Textos de la interfaz en inglés (idioma principal) y español. El idioma se
 // elige así: 1) ?lang=en|es en la URL, 2) el que la persona haya escogido antes
@@ -80,8 +80,8 @@ const STRINGS = {
     'err.webgl': 'Este navegador no admite WebGL2 con texturas en coma flotante.',
     'err.export': 'No se pudo exportar la imagen.',
 
-    'foot.code': 'Código',
-    'foot.graphics': 'Gráficos',
+    'foot.author': 'Autor:',
+    'foot.rights': 'Todos los derechos reservados.',
   },
   en: {
     'lang.label': 'Language',
@@ -156,8 +156,8 @@ const STRINGS = {
     'err.webgl': 'This browser does not support WebGL2 with floating-point textures.',
     'err.export': 'Could not export the image.',
 
-    'foot.code': 'Code',
-    'foot.graphics': 'Graphics',
+    'foot.author': 'Author:',
+    'foot.rights': 'All rights reserved.',
   },
 };
 

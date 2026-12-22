@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Trazzo — © 2026 DFX (defectosespeciales.com)
+/* Trazzo — © 2026 DFX (defectosespeciales.com)
+ * Autor: DFX. Todos los derechos reservados.
  */
 // Efectos de impresión retro (fotocopia, fax, matricial, risografía...).
 // Se aplican en WebGL2 sobre el resultado del estilo elegido (Boceto o

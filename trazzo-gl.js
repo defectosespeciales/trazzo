@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Trazzo — © 2026 DFX (defectosespeciales.com)
+/* Trazzo — © 2026 DFX (defectosespeciales.com)
+ * Autor: DFX. Todos los derechos reservados.
  */
 // Motor de Trazzo en WebGL2: reproduce en la GPU la misma receta que
 // trazzo-recipe.js (ImageMagick), paso a paso, para poder mover los

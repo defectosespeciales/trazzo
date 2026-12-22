@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Trazzo — © 2026 DFX (defectosespeciales.com)
+/* Trazzo — © 2026 DFX (defectosespeciales.com)
+ * Autor: DFX. Todos los derechos reservados.
  */
 import { TrazzoGL, GL_DEFAULTS, webglSupported } from './trazzo-gl.js';
 import { TrazzoInk, INK_DEFAULTS } from './trazzo-ink.js';
