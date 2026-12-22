@@ -81,7 +81,6 @@ const STRINGS = {
     'err.webgl': 'Este navegador no admite WebGL2 con texturas en coma flotante.',
     'err.export': 'No se pudo exportar la imagen.',
 
-    'foot.rights': 'Todos los derechos reservados.',
   },
   en: {
     'lang.label': 'Language',
@@ -156,7 +155,6 @@ const STRINGS = {
     'err.webgl': 'This browser does not support WebGL2 with floating-point textures.',
     'err.export': 'Could not export the image.',
 
-    'foot.rights': 'All rights reserved.',
   },
 };
 
