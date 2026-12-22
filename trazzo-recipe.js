@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 // Receta de Trazzo: traducción directa de los dos comandos `convert` de process.php
 // a la API de magick-wasm. No depende del navegador, así que sirve también en Node

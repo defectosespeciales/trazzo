@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 import { t } from './i18n.js';
 // Utilidades WebGL2 compartidas por los motores de Trazzo: compilar shaders,

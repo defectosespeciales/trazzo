@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 // Estilo "Plumilla": dibuja la foto con líneas de tinta, en WebGL2.
 //

@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 // Textos de la interfaz en inglés (idioma principal) y español. El idioma se
 // elige así: 1) ?lang=en|es en la URL, 2) el que la persona haya escogido antes
@@ -80,7 +81,6 @@ const STRINGS = {
     'err.webgl': 'Este navegador no admite WebGL2 con texturas en coma flotante.',
     'err.export': 'No se pudo exportar la imagen.',
 
-    'foot.author': 'Autor:',
     'foot.rights': 'Todos los derechos reservados.',
   },
   en: {
@@ -156,7 +156,6 @@ const STRINGS = {
     'err.webgl': 'This browser does not support WebGL2 with floating-point textures.',
     'err.export': 'Could not export the image.',
 
-    'foot.author': 'Author:',
     'foot.rights': 'All rights reserved.',
   },
 };

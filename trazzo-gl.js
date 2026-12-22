@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 // Motor de Trazzo en WebGL2: reproduce en la GPU la misma receta que
 // trazzo-recipe.js (ImageMagick), paso a paso, para poder mover los

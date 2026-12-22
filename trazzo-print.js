@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 // Efectos de impresión retro (fotocopia, fax, matricial, risografía...).
 // Se aplican en WebGL2 sobre el resultado del estilo elegido (Boceto o

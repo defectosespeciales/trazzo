@@ -12,7 +12,7 @@ desgaste, tamaño, desplazamiento, copias) que luego se pueden seguir ajustando.
 
 ## Licencia
 
-Autor: DFX\
+Copyright (c) 2026 DFX\
 Todos los derechos reservados.
 
 - **Librerías de terceros** (`vendor/`): conservan sus propias licencias. magick-wasm e ImageMagick van bajo Apache-2.0, con sus textos en `vendor/magick-wasm/`.

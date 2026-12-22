@@ -1,5 +1,6 @@
-/* Trazzo — © 2026 DFX (defectosespeciales.com)
- * Autor: DFX. Todos los derechos reservados.
+/* Trazzo
+ * Copyright (c) 2026 DFX
+ * Todos los derechos reservados.
  */
 import { TrazzoGL, GL_DEFAULTS, webglSupported } from './trazzo-gl.js';
 import { TrazzoInk, INK_DEFAULTS } from './trazzo-ink.js';
